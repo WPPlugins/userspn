@@ -58,7 +58,7 @@ class USERSPN_Functions_User {
   }
 
   public static function userspn_user_insert($userspn_user_login, $userspn_user_password, $userspn_user_email = '', $userspn_first_name = '', $userspn_last_name = '', $userspn_display_name = '', $userspn_user_nicename = '', $userspn_user_nickname = '', $userspn_user_description = '', $userspn_user_role = [], $userspn_array_usermeta = [/*['userspn_key' => 'userspn_value'], */]) {
-    /* $this->insert_user($userspn_user_login, $userspn_user_password, $userspn_user_email = '', $userspn_first_name = '', $userspn_last_name = '', $userspn_display_name = '', $userspn_user_nicename = '', $userspn_user_nickname = '', $userspn_user_description = '', $userspn_user_role = [], $userspn_array_usermeta = [['userspn_key' => 'userspn_value'], ],); */
+    /* $this->userspn_user_insert($userspn_user_login, $userspn_user_password, $userspn_user_email = '', $userspn_first_name = '', $userspn_last_name = '', $userspn_display_name = '', $userspn_user_nicename = '', $userspn_user_nickname = '', $userspn_user_description = '', $userspn_user_role = [], $userspn_array_usermeta = [['userspn_key' => 'userspn_value'], ],); */
 
     $userspn_user_array = [
       'first_name' => $userspn_first_name,
@@ -153,14 +153,14 @@ class USERSPN_Functions_User {
                   <?php endif ?>
                 </th>
                 <td>
-                  <?php USERSPN_Forms::input_builder($profile_field, 'user', $user_id); ?>
+                  <?php USERSPN_Forms::userspn_input_builder($profile_field, 'user', $user_id); ?>
                 </td>
               </tr>
             </table>
           <?php endforeach ?>
 
           <?php foreach ($userspn_profile_fields_nonce as $nonce_field): ?>
-            <?php USERSPN_Forms::input_builder($nonce_field, 'user', $user_id); ?>
+            <?php USERSPN_Forms::userspn_input_builder($nonce_field, 'user', $user_id); ?>
           <?php endforeach ?>
         <?php endif ?>
       <?php
@@ -194,34 +194,35 @@ class USERSPN_Functions_User {
       $base_url,
     );
 
-    $action_user_url = wp_nonce_url($url, 'userspn_nonce_action', 'userspn-nonce');
+    $action_user_url = wp_nonce_url($url, 'userspn_nonce_action', 'userspn_nonce');
 
     return $action_user_url;
   }
 
   public function userspn_auto_login() {
-    $userspn_nonce = !empty($_GET['userspn_nonce']) ? sanitize_text_field(wp_unslash($_GET['userspn_nonce'])) : '';
-    if (isset($_GET['userspn_nonce']) && !wp_verify_nonce($userspn_nonce, 'userspn_nonce_action')) {
-      echo wp_json_encode(['error_key' => 'userspn_nonce_error', ]);exit();
+    // Solo procesar si tenemos los parámetros necesarios
+    if (!isset($_GET['userspn_auto_login']) || get_option('userspn_auto_login') !== 'on') {
+      return;
     }
 
-    if (isset($_GET['userspn_auto_login']) && get_option('userspn_auto_login') == 'on') {
-      $login_username = !empty($_GET['userspn_login_username']) ? sanitize_text_field(wp_unslash($_GET['userspn_login_username'])) : '';
-      $user_id = !empty($_GET['userspn_user_id']) ? intval($_GET['userspn_user_id']) : '';
-      $secret_token = get_user_meta($user_id, 'userspn_secret_token', true);
-      $userspn_secret_token = !empty($_GET['userspn_secret_token']) ? sanitize_text_field(wp_unslash($_GET['userspn_secret_token'])) : '';
-      
-      if (!empty($secret_token) && $secret_token == $userspn_secret_token && !user_can($user_id, 'administrator')) {
-        wp_set_current_user($user_id, $login_username);
-        wp_set_auth_cookie($user_id);
-        
-        $request_uri = !empty($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : esc_url(home_url());
-
-        wp_redirect(strtok($request_uri, '?'));
-        // wp_redirect($this->userspn_remove_get_parameter($_SERVER['REQUEST_URI'], ['userspn_secret_token', 'userspn_auto_login']));
-        exit;
-      }
+    $login_username = !empty($_GET['userspn_login_username']) ? sanitize_text_field(wp_unslash($_GET['userspn_login_username'])) : '';
+    $user_id = !empty($_GET['userspn_user_id']) ? intval($_GET['userspn_user_id']) : 0;
+    $secret_token = get_user_meta($user_id, 'userspn_secret_token', true);
+    $userspn_secret_token = !empty($_GET['userspn_secret_token']) ? sanitize_text_field(wp_unslash($_GET['userspn_secret_token'])) : '';
+    
+    // Validación de seguridad usando el token secreto
+    if (empty($secret_token) || $secret_token !== $userspn_secret_token || user_can($user_id, 'administrator')) {
+      return;
     }
+
+    // Realizar el autologin
+    wp_set_current_user($user_id, $login_username);
+    wp_set_auth_cookie($user_id);
+    
+    // Redireccionar sin parámetros
+    $request_uri = !empty($_SERVER['REQUEST_URI']) ? sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'])) : esc_url(home_url());
+    wp_redirect(strtok($request_uri, '?'));
+    exit;
   }
 
   public function userspn_profile_fields_validation() {
@@ -253,68 +254,82 @@ class USERSPN_Functions_User {
     if (class_exists('Polylang')) {
       update_user_meta($user_id, 'userspn_lang', pll_current_language());
     }
+  }
 
-    // Save new registration email
-    $pending = get_option('userspn_emails_registration_pending', []);
+  /**
+   * Log email events to database
+   * 
+   * @param string $event_type Type of event (email_sent_success, email_send_failed, etc.)
+   * @param int $user_id User ID (0 for system events)
+   * @param string $message Log message
+   * @param array $additional_data Additional data to store
+   */
+  private function userspn_log_email_event($event_type, $user_id, $message, $additional_data = []) {
+    $logs = get_option('userspn_email_logs', []);
     
-    $pending[$user_id] = [
+    $log_entry = [
+      'timestamp' => current_time('timestamp'),
+      'event_type' => $event_type,
       'user_id' => $user_id,
-      'timestamp' => time(),
+      'message' => $message,
+      'additional_data' => $additional_data
     ];
     
-    update_option('userspn_emails_registration_pending', $pending, false);
-  }
-
-  // NUEVO: Procesar correos pendientes
-  public function userspn_process_pending_registration_emails() {
-    $pending = get_option('userspn_emails_registration_pending', []);
-    $changed = false;
-    
-    foreach ($pending as $user_id => $data) {
-      $sent = $this->userspn_send_registration_email($user_id);
-      
-      if ($sent) {
-        unset($pending[$user_id]);
-        $changed = true;
-      }
-    }
-
-    if ($changed) {
-      update_option('userspn_emails_registration_pending', $pending, false);
-    }
-  }
-
-  public function userspn_send_registration_email($user_id) {
-    $user_info = get_userdata($user_id);
-    if (!$user_info) return false;
-    $user_roles = $user_info->roles;
-
-    if (class_exists('MAILPN') && !in_array('userspn_newsletter_subscriber', $user_roles)) {
-      $userspn_mailing = new USERSPN_Mailing();
-      $userspn_emails_welcome = $userspn_mailing->userspn_get_email_welcome($user_id);
-      if (!empty($userspn_emails_welcome)) {
-        foreach ($userspn_emails_welcome as $mail_id) {
-          do_shortcode('[mailpn-sender mailpn_type="email_welcome" mailpn_user_to="' . $user_id . '" mailpn_subject="' . get_the_title($mail_id) . '" mailpn_id="' . $mail_id . '"]');
-        }
-
-        return true;
-      }
+    // Add to logs array (keep only last 1000 entries)
+    $logs[] = $log_entry;
+    if (count($logs) > 1000) {
+      $logs = array_slice($logs, -1000);
     }
     
-    return false;
+    update_option('userspn_email_logs', $logs, false);
+  }
+
+  /**
+   * Get email logs with optional filtering
+   * 
+   * @param string $event_type Optional event type filter
+   * @param int $limit Number of entries to return (default 50)
+   * @return array Log entries
+   */
+  public function userspn_get_email_logs($event_type = '', $limit = 50) {
+    $logs = get_option('userspn_email_logs', []);
+    
+    if (!empty($event_type)) {
+      $logs = array_filter($logs, function($log) use ($event_type) {
+        return $log['event_type'] === $event_type;
+      });
+    }
+    
+    // Sort by timestamp (newest first) and limit
+    usort($logs, function($a, $b) {
+      return $b['timestamp'] - $a['timestamp'];
+    });
+    
+    return array_slice($logs, 0, $limit);
+  }
+
+  /**
+   * Clear email logs
+   */
+  public function userspn_clear_email_logs() {
+    delete_option('userspn_email_logs');
   }
 
   public function userspn_send_newsletter_email($user_id) {
     $user_info = get_userdata($user_id);
-    if (!$user_info) return false;
+    
+    if (!$user_info) {
+      return false;
+    }
+    
     $user_roles = $user_info->roles;
 
-    if (class_exists('MAILPN') && !in_array('userspn_newsletter_subscriber', $user_roles)) {
+    if (class_exists('MAILPN') && in_array('userspn_newsletter_subscriber', $user_roles)) {
       $userspn_mailing = new USERSPN_Mailing();
       $userspn_emails_newsletter = $userspn_mailing->userspn_get_email_newsletter_welcome($user_id);
       if (!empty($userspn_emails_newsletter)) {
         foreach ($userspn_emails_newsletter as $mail_id) {
-          do_shortcode('[mailpn-sender mailpn_type="email_newsletter" mailpn_user_to="' . $user_id . '" mailpn_subject="' . get_the_title($mail_id) . '" mailpn_id="' . $mail_id . '"]');
+          do_shortcode('[mailpn-sender mailpn_type="newsletter_welcome" mailpn_user_to="' . $user_id . '" mailpn_subject="' . get_the_title($mail_id) . '" mailpn_id="' . $mail_id . '"]');
         }
 
         return true;
@@ -342,7 +357,7 @@ class USERSPN_Functions_User {
           <div class="userspn-user-register-fields-edition userspn-mb-50">
             <?php if (!empty($userspn_user_register_fields)): ?>
               <?php foreach ($userspn_user_register_fields as $userspn_user_register_field): ?>
-                <?php USERSPN_Forms::userspn_input_builder($userspn_user_register_field); ?>
+                <?php USERSPN_Forms::userspn_input_builder($userspn_user_register_field, 'user'); ?>
               <?php endforeach ?>
             <?php endif ?>
           </div>
@@ -464,7 +479,7 @@ class USERSPN_Functions_User {
                         <div id="userspn-tab-notifications" class="userspn-tab-content userspn-display-none">
                           <div class="userspn-mt-30 userspn-p-10">
                             <p class="userspn-alert"><?php esc_html_e('Notifications are inactive. Please install and activate Mailing Manager - PN to allow integrated notifications in your platform.', 'userspn'); ?></p>
-                            <a href="#" class="userspn-btn userspn-btn-mini"><?php esc_html_e('Mailing Manager - PN', 'userspn'); ?></a>
+                            <a href="/wp-admin/plugin-install.php?s=mailpn&tab=search&type=term" class="userspn-btn userspn-btn-mini"><?php esc_html_e('Mailing Manager - PN', 'userspn'); ?></a>
                           </div>
                         </div>
                       <?php endif ?>
@@ -687,9 +702,11 @@ class USERSPN_Functions_User {
                         </div>
 
                         <div class="userspn-display-inline-table userspn-width-10-percent userspn-vertical-align-middle userspn-text-align-right">
-                          <i class="material-icons-outlined userspn-vertical-align-middle">
-                            <?php echo $field['is_completed'] ? 'check' : 'radio_button_unchecked'; ?>
-                          </i>
+                          <a class="userspn-text-decoration-none" href="<?php echo esc_url($field['page_link']); ?>">
+                            <i class="material-icons-outlined userspn-vertical-align-middle">
+                              <?php echo $field['is_completed'] ? 'check' : 'radio_button_unchecked'; ?>
+                            </i>
+                          </a>
                         </div>
                       </div>
                       </li>
@@ -1043,6 +1060,11 @@ class USERSPN_Functions_User {
   }
 
   public function userspn_profile_save_fields($user_id){
+    // No ejecutar durante el checkout de WooCommerce
+    if (function_exists('is_checkout') && is_checkout()) {
+      return;
+    }
+    
     // Skip validation if this is a password reset request (check both POST and GET parameters)
     if (isset($_GET['action']) && ($_GET['action'] === 'resetpassword' ||  $_GET['action'] === 'lostpassword')) {
       return true;
@@ -1295,3 +1317,4 @@ class USERSPN_Functions_User {
     }
   }
 }
+
