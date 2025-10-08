@@ -52,7 +52,7 @@ class USERSPN {
 		if (defined('USERSPN_VERSION')) {
 			$this->version = USERSPN_VERSION;
 		} else {
-			$this->version = '1.0.3';
+			$this->version = '1.0.6';
 		}
 
 		$this->plugin_name = 'userspn';
@@ -289,6 +289,8 @@ class USERSPN {
 		$plugin_public = new USERSPN_Public($this->userspn_get_plugin_name(), $this->userspn_get_version());
 		$this->loader->userspn_add_action('wp_enqueue_scripts', $plugin_public, 'userspn_enqueue_styles');
 		$this->loader->userspn_add_action('wp_enqueue_scripts', $plugin_public, 'userspn_enqueue_scripts');
+		$this->loader->userspn_add_filter('wp_nav_menu_items', $plugin_public, 'userspn_add_profile_icon_to_menu', 10, 2);
+		$this->loader->userspn_add_filter('render_block', $plugin_public, 'userspn_add_profile_icon_to_navigation_block', 10, 2);
 
 		$plugin_user = new USERSPN_Functions_User();
 		$this->loader->userspn_add_action('wp', $plugin_user, 'userspn_auto_login');
@@ -362,6 +364,7 @@ class USERSPN {
 		$this->loader->userspn_add_filter('login_headerurl', $plugin_settings, 'userspn_login_headerurl');
 		$this->loader->	userspn_add_filter('login_headertext', $plugin_settings, 'userspn_login_headertext');
 		$this->loader->userspn_add_action('activated_plugin', $plugin_settings, 'userspn_activated_plugin');
+		$this->loader->userspn_add_filter('plugin_action_links_' . plugin_basename(USERSPN_DIR . 'userspn.php'), $plugin_settings, 'userspn_add_settings_link');
 
 		if (get_option('userspn_user_change_password_wp_defaults') == 'on') {
 			$this->loader->userspn_add_filter('lostpassword_url', $plugin_settings, 'userspn_lostpassword_url', 99, 2);

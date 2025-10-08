@@ -58,5 +58,51 @@ class USERSPN_Public {
 	 */
 	public function userspn_enqueue_scripts() {
 		wp_enqueue_script($this->plugin_name . '-public', USERSPN_URL . 'assets/js/public/userspn-public.js', ['jquery'], $this->version, false);
+		
+		// Enqueue profile menu script if feature is enabled
+		if (get_option('userspn_menu_profile_icon') === 'on') {
+			wp_enqueue_script('userspn-profile-menu', USERSPN_URL . 'assets/js/userspn-profile-menu.js', ['jquery'], $this->version, true);
+			
+			// Pass data to JavaScript
+			wp_localize_script('userspn-profile-menu', 'userspnProfileMenu', [
+				'enabled' => true,
+				'selectedMenu' => get_option('userspn_menu_profile_icon_location')
+			]);
+			
+		}
+	}
+
+	/**
+	 * Add profile icon container to navigation menu
+	 * This method is kept for compatibility but JavaScript handles the actual work
+	 *
+	 * @since    1.0.0
+	 */
+	public function userspn_add_profile_icon_to_menu($items, $args) {
+		// JavaScript handles everything now, so we just return the items unchanged
+		return $items;
+	}
+
+	/**
+	 * Add profile icon container to navigation block (for block themes)
+	 * This method is kept for compatibility but JavaScript handles the actual work
+	 *
+	 * @since    1.0.0
+	 */
+	public function userspn_add_profile_icon_to_navigation_block($block_content, $block) {
+		// JavaScript handles everything now, so we just return the content unchanged
+		return $block_content;
+	}
+
+	/**
+	 * Get profile container HTML (where existing profile element will be moved)
+	 *
+	 * @return string
+	 */
+	private function get_profile_container_html() {
+		$profile_container_html = '<li class="menu-item userspn-profile-container" id="userspn-profile-menu-container">';
+		$profile_container_html .= '</li>';
+
+		return $profile_container_html;
 	}
 }
