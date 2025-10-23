@@ -52,7 +52,7 @@ class USERSPN {
 		if (defined('USERSPN_VERSION')) {
 			$this->version = USERSPN_VERSION;
 		} else {
-			$this->version = '1.0.6';
+			$this->version = '1.0.13';
 		}
 
 		$this->plugin_name = 'userspn';
@@ -212,6 +212,11 @@ class USERSPN {
 		 */
 		require_once USERSPN_DIR . 'includes/class-userspn-validation.php';
 
+		/**
+		 * The class responsible for security functions.
+		 */
+		require_once USERSPN_DIR . 'includes/class-userspn-security.php';
+
 		$this->loader = new USERSPN_Loader();
 	}
 
@@ -290,7 +295,11 @@ class USERSPN {
 		$this->loader->userspn_add_action('wp_enqueue_scripts', $plugin_public, 'userspn_enqueue_styles');
 		$this->loader->userspn_add_action('wp_enqueue_scripts', $plugin_public, 'userspn_enqueue_scripts');
 		$this->loader->userspn_add_filter('wp_nav_menu_items', $plugin_public, 'userspn_add_profile_icon_to_menu', 10, 2);
-		$this->loader->userspn_add_filter('render_block', $plugin_public, 'userspn_add_profile_icon_to_navigation_block', 10, 2);
+		
+		// Only register the render_block filter if the method exists
+		if (method_exists($plugin_public, 'userspn_add_profile_icon_to_navigation_block')) {
+			$this->loader->userspn_add_filter('render_block', $plugin_public, 'userspn_add_profile_icon_to_navigation_block', 10, 2);
+		}
 
 		$plugin_user = new USERSPN_Functions_User();
 		$this->loader->userspn_add_action('wp', $plugin_user, 'userspn_auto_login');
@@ -364,7 +373,7 @@ class USERSPN {
 		$this->loader->userspn_add_filter('login_headerurl', $plugin_settings, 'userspn_login_headerurl');
 		$this->loader->	userspn_add_filter('login_headertext', $plugin_settings, 'userspn_login_headertext');
 		$this->loader->userspn_add_action('activated_plugin', $plugin_settings, 'userspn_activated_plugin');
-		$this->loader->userspn_add_filter('plugin_action_links_' . plugin_basename(USERSPN_DIR . 'userspn.php'), $plugin_settings, 'userspn_add_settings_link');
+		add_filter('plugin_action_links_' . plugin_basename(USERSPN_DIR . 'userspn.php'), 'userspn_add_settings_link_standalone');
 
 		if (get_option('userspn_user_change_password_wp_defaults') == 'on') {
 			$this->loader->userspn_add_filter('lostpassword_url', $plugin_settings, 'userspn_lostpassword_url', 99, 2);
@@ -393,6 +402,9 @@ class USERSPN {
 		$plugin_ajax_nopriv = new USERSPN_Ajax_Nopriv();
 		$this->loader->userspn_add_action('wp_ajax_userspn_ajax_nopriv', $plugin_ajax_nopriv, 'userspn_ajax_nopriv_server');
 		$this->loader->userspn_add_action('wp_ajax_nopriv_userspn_ajax_nopriv', $plugin_ajax_nopriv, 'userspn_ajax_nopriv_server');
+		
+		// Add hook for suspicious user deletion
+		$this->loader->userspn_add_action('init', 'USERSPN_Security', 'handle_suspicious_user_deletion');
 	}
 
 	/**

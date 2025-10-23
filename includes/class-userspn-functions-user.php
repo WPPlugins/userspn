@@ -607,6 +607,10 @@ class USERSPN_Functions_User {
     <?php
     $userspn_return_string = ob_get_contents(); 
     ob_end_clean(); 
+    
+    // Apply filter to allow other plugins to modify the profile icon content
+    $userspn_return_string = apply_filters('userspn_profile_content', $userspn_return_string, $user_id);
+    
     return $userspn_return_string;
   }
 
@@ -734,27 +738,8 @@ class USERSPN_Functions_User {
                               <?php echo esc_html($field['page_title']); ?>
                             </a>
                             <?php 
-                            // Show available languages if Polylang is active and there are translations
-                            if (!empty($field['available_languages']) && class_exists('Polylang')): 
-                              $current_lang = pll_current_language('slug');
-                              $other_languages = array_diff_key($field['available_languages'], [$current_lang => '']);
-                              if (!empty($other_languages)): ?>
-                                <div class="userspn-profile-completion-languages userspn-mt-5">
-                                  <small class="userspn-text-muted">
-                                    <?php esc_html_e('Available in:', 'userspn'); ?>
-                                    <?php foreach ($other_languages as $lang_code => $translated_page_id): ?>
-                                      <?php if (!empty($translated_page_id)): ?>
-                                        <a href="<?php echo esc_url(get_permalink($translated_page_id)); ?>" 
-                                           class="userspn-text-decoration-none userspn-ml-5" 
-                                           title="<?php echo esc_attr($plugin_i18n->userspn_get_language_name($lang_code)); ?>">
-                                          <?php echo esc_html(strtoupper($lang_code)); ?>
-                                        </a>
-                                      <?php endif; ?>
-                                    <?php endforeach; ?>
-                                  </small>
-                                </div>
-                              <?php endif; ?>
-                            <?php endif; ?>
+                            // Languages list removed intentionally
+                            ?>
                           <?php else: ?>
                             <?php echo esc_html($field['meta_key']); ?>
                           <?php endif; ?>
@@ -821,6 +806,10 @@ class USERSPN_Functions_User {
             <?php wp_enqueue_script('userspn-user-profile-image', USERSPN_URL . 'assets/js/userspn-user-profile-image.js', ['jquery'], USERSPN_VERSION, false, ['in_footer' => true, 'strategy' => 'defer']); ?>
           <?php endif ?>
 
+          <?php if (!empty(get_user_meta(get_current_user_id(), 'userspn_user_image', true))): ?>
+            <a href="#" class="userspn-remove-avatar-btn userspn-font-size-12 userspn-text-decoration-none userspn-mr-10" data-userspn-user-id="<?php echo esc_attr(get_current_user_id()); ?>"><?php esc_html_e('Remove avatar', 'userspn'); ?></a><?php echo esc_html(USERSPN_Data::userspn_loader()); ?>
+          <?php endif ?>
+          
           <input type="submit" name="userspn-upload-files-btn" value="<?php esc_html_e('Upload avatar', 'userspn'); ?>" class="userspn-upload-files-btn userspn-btn" data-userspn-user-id="<?php echo esc_attr(get_current_user_id()); ?>"><?php echo esc_html(USERSPN_Data::userspn_loader()); ?>
         </div>
       </div>
@@ -867,10 +856,13 @@ class USERSPN_Functions_User {
 
   public function userspn_get_avatar($atts) {
     /* echo do_shortcode('[userspn-get-avatar user_id="1" size="36"]'); */
-    $a = extract(shortcode_atts([
+    $shortcode_atts = shortcode_atts([
       'user_id' => get_current_user_id(),
       'size' => '36',
-    ], $atts));
+    ], $atts);
+    
+    $user_id = $shortcode_atts['user_id'];
+    $size = $shortcode_atts['size'];
 
     ob_start();
 
@@ -889,7 +881,7 @@ class USERSPN_Functions_User {
         <?php echo wp_kses($avatar_params['html_extra'], USERSPN_KSES); ?>
       <?php endif ?>
 
-      <?php if ((!empty($user_image) && !empty(wp_get_attachment_image_src($user_image, 'thumbnail'[0])))): ?>
+      <?php if ((!empty($user_image) && !empty(wp_get_attachment_image_src($user_image, 'thumbnail')[0]))): ?>
         <img alt="<?php esc_html_e('Profile picture', 'userspn'); ?>" description="<?php esc_html_e('Profile picture of', 'userspn'); ?> <?php echo esc_attr(self::userspn_user_get_name($user_id)); ?>" src="<?php echo esc_url(wp_get_attachment_image_src($user_image, 'thumbnail')[0]); ?>" class="avatar avatar-<?php echo esc_attr($size); ?> photo userspn-border-radius-50-percent userspn-m-10" height="<?php echo esc_attr($size); ?>" width="<?php echo esc_attr($size); ?>">
       <?php elseif (self::userspn_validate_gravatar($user_id)): ?>
         <?php if (!empty(get_avatar($user_id))): ?>
@@ -1090,6 +1082,20 @@ class USERSPN_Functions_User {
       'placeholder' => __('Password', 'userspn'),
     ];
 
+    // Add honeypot field if enabled
+    if (get_option('userspn_honeypot_enabled') === 'on') {
+      $userspn_user_register_base_fields['userspn_honeypot_field'] = [
+        'id' => 'userspn_honeypot_field',
+        'class' => 'userspn-input userspn-width-100-percent userspn-honeypot-field',
+        'input' => 'input',
+        'type' => 'text',
+        'style' => 'position: absolute !important; left: -9999px !important; opacity: 0 !important; visibility: hidden !important; height: 0 !important; width: 0 !important;',
+        'label' => '',
+        'placeholder' => '',
+        'tabindex' => '-1',
+        'autocomplete' => 'off',
+      ];
+    }
 
     $userspn_user_register_fields = self::userspn_user_register_get_fields($userspn_user_register_base_fields);
 

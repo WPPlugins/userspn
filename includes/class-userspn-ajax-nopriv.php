@@ -167,16 +167,83 @@ class USERSPN_Ajax_Nopriv {
 						if (email_exists($userspn_email)) {
 							echo 'userspn_profile_create_existing';exit();
 						}else{
+							// Prepare user data for security validation
+							$user_data = [
+								'email' => $userspn_email,
+								'first_name' => $key_value['first_name'] ?? '',
+								'last_name' => $key_value['last_name'] ?? '',
+								'description' => $key_value['description'] ?? '',
+								'ip' => USERSPN_Security::get_user_ip(),
+								'user_agent' => $_SERVER['HTTP_USER_AGENT'] ?? ''
+							];
+
+							// Perform security validation
+							$security_result = USERSPN_Security::validate_registration_security($_POST, $user_data);
+							if (is_wp_error($security_result)) {
+								// Log security event
+								USERSPN_Security::log_security_event('registration_blocked', $security_result->get_error_message(), [
+									'email' => $userspn_email,
+									'ip' => USERSPN_Security::get_user_ip()
+								]);
+								echo 'userspn_profile_create_security_error';exit();
+							}
+
 							$userspn_login = sanitize_title(substr($userspn_email, 0, strpos($userspn_email, '@')) . '-' . bin2hex(openssl_random_pseudo_bytes(4)));
 							$user_id = USERSPN_Functions_User::userspn_user_insert($userspn_login, $userspn_password, $userspn_email, '', '', $userspn_login, $userspn_login, $userspn_login, '', ['subscriber'], [
 								['userspn_secret_token' => bin2hex(openssl_random_pseudo_bytes(16))],
 							]);
 
+							// Store registration IP and user agent for bot analysis
+							if ($user_id) {
+								update_user_meta($user_id, 'userspn_registration_ip', USERSPN_Security::get_user_ip());
+								update_user_meta($user_id, 'userspn_registration_user_agent', $_SERVER['HTTP_USER_AGENT'] ?? '');
+								
+								// Store reCAPTCHA score and handle suspicious registrations
+								if (get_option('userspn_recaptcha_enabled') === 'on') {
+									$recaptcha_token = $_POST['g-recaptcha-response'] ?? '';
+									if (!empty($recaptcha_token)) {
+										$recaptcha_result = USERSPN_Security::verify_recaptcha($recaptcha_token, 'register');
+										if (!is_wp_error($recaptcha_result)) {
+											// Store reCAPTCHA score
+											update_user_meta($user_id, 'userspn_recaptcha_score', $recaptcha_result['score']);
+											update_user_meta($user_id, 'userspn_recaptcha_threshold', $recaptcha_result['threshold']);
+											update_user_meta($user_id, 'userspn_recaptcha_timestamp', current_time('timestamp'));
+											
+											// Check if registration is suspicious
+											if ($recaptcha_result['is_suspicious']) {
+												update_user_meta($user_id, 'userspn_recaptcha_suspicious', true);
+												
+												// Send notification email to admin
+												USERSPN_Security::send_suspicious_registration_notification($user_id, $recaptcha_result, $user_data);
+												
+												// Log suspicious registration
+												USERSPN_Security::log_security_event('suspicious_registration', 'Suspicious user registration detected', [
+													'user_id' => $user_id,
+													'email' => $userspn_email,
+													'score' => $recaptcha_result['score'],
+													'threshold' => $recaptcha_result['threshold'],
+													'ip' => USERSPN_Security::get_user_ip()
+												]);
+											} else {
+												update_user_meta($user_id, 'userspn_recaptcha_suspicious', false);
+											}
+										}
+									}
+								}
+							}
+
 							foreach ($key_value as $key => $value) {
-								if (!in_array($key, ['action', 'userspn_ajax_nopriv', 'userspn_ajax_nopriv_type', 'userspn_email', 'userspn_password'])) {
+								if (!in_array($key, ['action', 'userspn_ajax_nopriv', 'userspn_ajax_nopriv_type', 'userspn_email', 'userspn_password', 'g-recaptcha-response', 'userspn_honeypot_field'])) {
 									update_user_meta($user_id, $key, $value);
 								}
 							}
+
+							// Log successful registration
+							USERSPN_Security::log_security_event('registration_success', 'User registration completed successfully', [
+								'user_id' => $user_id,
+								'email' => $userspn_email,
+								'ip' => USERSPN_Security::get_user_ip()
+							]);
 
 							do_action('userspn_profile_create', $user_id, $key_value);
 							echo 'userspn_profile_create_success';exit();

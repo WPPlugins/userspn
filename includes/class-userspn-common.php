@@ -123,11 +123,60 @@ class USERSPN_Common {
 		wp_enqueue_script($this->plugin_name . '-forms', USERSPN_URL . 'assets/js/userspn-forms.js', ['jquery'], $this->version, false, ['in_footer' => true, 'strategy' => 'defer']);
 		wp_enqueue_script($this->plugin_name . '-input-editor-builder', USERSPN_URL . 'assets/js/userspn-input-editor-builder.js', ['jquery'], $this->version, false, ['in_footer' => true, 'strategy' => 'defer']);
 		wp_enqueue_script($this->plugin_name . '-profile-progress', USERSPN_URL . 'assets/js/userspn-profile-progress.js', ['jquery'], $this->version, false, ['in_footer' => true, 'strategy' => 'defer']);
+		
+		// Load bot analysis script
+		wp_enqueue_script($this->plugin_name . '-bot-analysis', USERSPN_URL . 'assets/js/userspn-bot-analysis.js', ['jquery'], $this->version, false, ['in_footer' => true, 'strategy' => 'defer']);
+		
+		// Load Chart.js for bot analysis charts (only in admin)
+		if (is_admin()) {
+			wp_enqueue_script('chart-js', 'https://cdn.jsdelivr.net/npm/chart.js', [], '4.4.0', true);
+		}
 
 		$nonce = wp_create_nonce('userspn-nonce');
 		wp_localize_script($this->plugin_name, 'userspn_ajax', [
 			'ajax_url' => admin_url('admin-ajax.php'),
 			'userspn_ajax_nonce' => $nonce,
+		]);
+
+		// Add CPTs data to JavaScript
+		$userspn_cpts = defined('USERSPN_CPTS') ? USERSPN_CPTS : [];
+		wp_localize_script($this->plugin_name . '-ajax', 'userspn_cpts', $userspn_cpts);
+
+		// Verify nonce for GET parameters
+		$nonce_verified = false;
+		if (!empty($_GET['userspn_nonce'])) {
+			$nonce_verified = wp_verify_nonce(sanitize_text_field(wp_unslash($_GET['userspn_nonce'])), 'userspn-get-nonce');
+		}
+
+		// Allow bypass via explicit GET parameter
+		$bypass_nonce = (!empty($_GET['userspn_nonce_skip']) && $_GET['userspn_nonce_skip'] == '1') || (!empty($_GET['userspn_skip_nonce']) && $_GET['userspn_skip_nonce'] == '1');
+
+		$userspn_action = '';
+		$userspn_btn_id = '';
+		$userspn_popup = '';
+		$userspn_tab = '';
+
+		if ($nonce_verified || $bypass_nonce) {
+			$userspn_action = !empty($_GET['userspn_action']) ? USERSPN_Forms::userspn_sanitizer(wp_unslash($_GET['userspn_action'])) : '';
+			$userspn_btn_id = !empty($_GET['userspn_btn_id']) ? USERSPN_Forms::userspn_sanitizer(wp_unslash($_GET['userspn_btn_id'])) : '';
+			$userspn_popup = !empty($_GET['userspn_popup']) ? USERSPN_Forms::userspn_sanitizer(wp_unslash($_GET['userspn_popup'])) : '';
+			$userspn_tab = !empty($_GET['userspn_tab']) ? USERSPN_Forms::userspn_sanitizer(wp_unslash($_GET['userspn_tab'])) : '';
+		}
+		
+		wp_localize_script($this->plugin_name, 'userspn_action', [
+			'action' => $userspn_action,
+			'btn_id' => $userspn_btn_id,
+			'popup' => $userspn_popup,
+			'tab' => $userspn_tab,
+			'userspn_get_nonce' => wp_create_nonce('userspn-get-nonce'),
+		]);
+
+		wp_localize_script($this->plugin_name, 'userspn_path', [
+			'main' => USERSPN_URL,
+			'assets' => USERSPN_URL . 'assets/',
+			'css' => USERSPN_URL . 'assets/css/',
+			'js' => USERSPN_URL . 'assets/js/',
+			'media' => USERSPN_URL . 'assets/media/',
 		]);
 
 		if (class_exists('MAILPN')) {
@@ -186,8 +235,10 @@ class USERSPN_Common {
 			'user_removed' => esc_html(__('The user has been successfully removed from the system. Reloading...', 'userspn')),
 			'user_existing' => esc_html(__('Existing user. Please login.', 'userspn')),
 			'user_created' => esc_html(__('User created. Please login.', 'userspn')),
-			'file_uploaded' => esc_html(__('The file has been uploaded successfully. Reloading page...', 'userspn')),
+			'file_uploaded' => esc_html(__('The file has been uploaded successfully.', 'userspn')),
 			'file_removed' => esc_html(__('The file has been removed.', 'userspn')),
+			'confirm_remove_avatar' => esc_html(__('Are you sure you want to remove your avatar?', 'userspn')),
+			'no_file_selected' => esc_html(__('Please select a file to upload.', 'userspn')),
 			'field_removed' => esc_html(__('The field has been removed.', 'userspn')),
 			'field_saved' => esc_html(__('The field has been saved successfully.', 'userspn')),
 			'field_provide' => esc_html(__('Please provide at least field name and type.', 'userspn')),
@@ -195,6 +246,14 @@ class USERSPN_Common {
 			'email_too_many' => esc_html(__('Your email has received too many emails. Please contact us.', 'userspn')),
 			'newsletter_subscribed' => esc_html(__('Congratulations! You have been successfully subscribed to our newsletter.', 'userspn')),
 			'email_sent' => esc_html(__('We have sent you an email. Please check your inbox or spam folder.', 'userspn')),
+			'security_error' => esc_html(__('Security validation failed. Please try again.', 'userspn')),
+		]);
+
+		// Security settings for JavaScript
+		wp_localize_script($this->plugin_name, 'userspn_security', [
+			'recaptcha_enabled' => (get_option('userspn_recaptcha_enabled') === 'on'),
+			'recaptcha_site_key' => get_option('userspn_recaptcha_site_key', ''),
+			'honeypot_enabled' => (get_option('userspn_honeypot_enabled') === 'on'),
 		]);
 			
 		$userspn_login = !empty($_GET['userspn_login']) ? USERSPN_Forms::userspn_sanitizer(wp_unslash($_GET['userspn_login'])) : '';
