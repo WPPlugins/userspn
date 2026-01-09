@@ -1235,11 +1235,11 @@ textarea{
   margin-bottom:10px;
 }
 .userspn-show-pass{
-  position:absolute;
-  top:40%;
-  transform:translateY(-50%);
-  right:15px;
-  width:15px;
+  position: absolute !important;
+  top:40% !important;
+  transform:translateY(-50%) !important;
+  right:15px !important;
+  width:15px !important;
 }
 .userspn-progress-bar-danger{
   border-radius:3px;
@@ -1770,6 +1770,11 @@ textarea{
   }
   #userspn-popover-pass{
     font-size:16px;
+    position:relative;
+  }
+  #userspn-popover-pass ul{
+    width:100%;
+    position:relative;
   }
   .userspn-password-checker{
     max-width:470px;
@@ -1960,6 +1965,18 @@ textarea{
   }
   .userspn-input-radio-item input:checked + .userspn-radio-control::before {
     animation-name:s-ripple-dup;
+  }
+  
+  /* Section vertical line for code-folding style */
+  .userspn-section-wrapper {
+    position: relative;
+  }
+
+  /* Vertical line for code folding style. We don't depend on JS: the block itself is hidden with display:none when closed, so the border only shows when open. */
+  .userspn-section-wrapper > .userspn-toggle-content {
+    position: relative;
+    border-left: 2px solid var(--userspn-color-main);
+    padding-left: 18px; /* 20px original - 2px border */
   }
 /* END USERSPN FORMS */
 

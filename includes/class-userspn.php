@@ -52,7 +52,7 @@ class USERSPN {
 		if (defined('USERSPN_VERSION')) {
 			$this->version = USERSPN_VERSION;
 		} else {
-			$this->version = '1.0.17';
+			$this->version = '1.0.27';
 		}
 
 		$this->plugin_name = 'userspn';
@@ -69,6 +69,7 @@ class USERSPN {
 		$this->userspn_load_settings();
 		$this->userspn_load_shortcodes();
 		$this->userspn_load_notifications();
+		$this->userspn_load_cron();
 		$this->userspn_load_blocks();
 	}
 

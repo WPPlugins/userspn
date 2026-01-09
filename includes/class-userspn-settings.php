@@ -431,6 +431,29 @@ class USERSPN_Settings {
             'placeholder' => __('Maximum number of activation emails', 'userspn'),
             'description' => __('This option set up the maximum numer of activating emails allowed to be sent from the platform.', 'userspn'),
           ];
+        $userspn_options['userspn_newsletter_activation_delete_inactive'] = [
+          'id' => 'userspn_newsletter_activation_delete_inactive',
+          'class' => 'userspn-input userspn-width-100-percent',
+          'input' => 'input',
+          'type' => 'checkbox',
+          'parent' => 'this userspn_newsletter',
+          'parent_option' => 'on',
+          'label' => __('Eliminar cuentas no activadas', 'userspn'),
+          'description' => __('Cuando esta opción está activa, el sistema eliminará automáticamente las cuentas de usuarios que se hayan registrado en la newsletter pero no hayan activado su cuenta después de un número determinado de días.', 'userspn'),
+        ];
+          $userspn_options['userspn_newsletter_activation_delete_days'] = [
+            'id' => 'userspn_newsletter_activation_delete_days',
+            'class' => 'userspn-input userspn-width-100-percent',
+            'input' => 'input',
+            'type' => 'number',
+            'parent' => 'userspn_newsletter_activation_delete_inactive',
+            'parent_option' => 'on',
+            'label' => __('Días para eliminar cuenta no activada', 'userspn'),
+            'placeholder' => '5',
+            'value' => '5',
+            'min' => '1',
+            'description' => __('Número de días que deben pasar desde el registro para que se elimine la cuenta si no ha sido activada. Por defecto: 5 días.', 'userspn'),
+          ];
     $userspn_options['userspn_section_newsletter_end'] = [
       'section' => 'end',
     ];
@@ -484,6 +507,16 @@ class USERSPN_Settings {
           'step' => '0.1',
           'description' => __('Score threshold for blocking (0.1 = very strict, 1.0 = very permissive). Recommended: 0.5', 'userspn'),
         ];
+        $userspn_options['userspn_recaptcha_block_suspicious'] = [
+          'id' => 'userspn_recaptcha_block_suspicious',
+          'class' => 'userspn-input userspn-width-100-percent',
+          'input' => 'input',
+          'type' => 'checkbox',
+          'parent' => 'userspn_recaptcha_enabled',
+          'parent_option' => 'on',
+          'label' => __('Block Suspicious Scores', 'userspn'),
+          'description' => __('When enabled, registrations with reCAPTCHA scores below the threshold will be blocked. When disabled, they will be logged but allowed.', 'userspn'),
+        ];
       $userspn_options['userspn_akismet_enabled'] = [
         'id' => 'userspn_akismet_enabled',
         'class' => 'userspn-input userspn-width-100-percent',
@@ -536,6 +569,30 @@ class USERSPN_Settings {
           'max' => '24',
           'description' => __('Time window in hours for rate limiting.', 'userspn'),
         ];
+        $userspn_options['userspn_newsletter_rate_limit_attempts'] = [
+          'id' => 'userspn_newsletter_rate_limit_attempts',
+          'class' => 'userspn-input userspn-width-100-percent',
+          'input' => 'input',
+          'type' => 'number',
+          'parent' => 'userspn_rate_limiting_enabled',
+          'parent_option' => 'on',
+          'label' => __('Newsletter Max Attempts', 'userspn'),
+          'placeholder' => '3',
+          'min' => '1',
+          'description' => __('Maximum newsletter subscription attempts per IP (more strict than general rate limit). Leave empty to use general rate limit.', 'userspn'),
+        ];
+        $userspn_options['userspn_newsletter_rate_limit_window'] = [
+          'id' => 'userspn_newsletter_rate_limit_window',
+          'class' => 'userspn-input userspn-width-100-percent',
+          'input' => 'input',
+          'type' => 'number',
+          'parent' => 'userspn_rate_limiting_enabled',
+          'parent_option' => 'on',
+          'label' => __('Newsletter Rate Limit Window (hours)', 'userspn'),
+          'placeholder' => '1',
+          'min' => '1',
+          'description' => __('Time window in hours for newsletter rate limiting. Leave empty to use general rate limit.', 'userspn'),
+        ];
       $userspn_options['userspn_bot_analysis_button'] = [
         'id' => 'userspn_bot_analysis_button',
         'class' => 'userspn-btn userspn-btn-primary',
@@ -547,6 +604,77 @@ class USERSPN_Settings {
         'description' => __('This tool analyzes existing users to identify potential bots based on various patterns and behaviors such as suspicious email patterns, bot-like usernames, empty profiles, multiple registrations from same IP, and lack of activity.', 'userspn'),
       ];
     $userspn_options['userspn_section_security_end'] = [
+      'section' => 'end',
+    ];
+
+    $userspn_options['userspn_section_design_start'] = [
+      'section' => 'start',
+      'label' => __('Design', 'userspn'),
+    ];
+      $userspn_options['userspn_color_main'] = [
+        'id' => 'userspn_color_main',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_color_main', '#00aa44'),
+        'label' => __('Main Color', 'userspn'),
+        'description' => __('Main color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_bg_color_main'] = [
+        'id' => 'userspn_bg_color_main',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_bg_color_main', '#00aa44'),
+        'label' => __('Main Background Color', 'userspn'),
+        'description' => __('Main background color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_border_color_main'] = [
+        'id' => 'userspn_border_color_main',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_border_color_main', '#00aa44'),
+        'label' => __('Main Border Color', 'userspn'),
+        'description' => __('Main border color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_color_main_alt'] = [
+        'id' => 'userspn_color_main_alt',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_color_main_alt', '#232323'),
+        'label' => __('Alternative Main Color', 'userspn'),
+        'description' => __('Alternative main color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_bg_color_main_alt'] = [
+        'id' => 'userspn_bg_color_main_alt',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_bg_color_main_alt', '#232323'),
+        'label' => __('Alternative Main Background Color', 'userspn'),
+        'description' => __('Alternative main background color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_border_color_main_alt'] = [
+        'id' => 'userspn_border_color_main_alt',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_border_color_main_alt', '#232323'),
+        'label' => __('Alternative Main Border Color', 'userspn'),
+        'description' => __('Alternative main border color used throughout the plugin interface.', 'userspn'),
+      ];
+      $userspn_options['userspn_color_main_blue'] = [
+        'id' => 'userspn_color_main_blue',
+        'class' => 'userspn-input userspn-width-100-percent',
+        'input' => 'input',
+        'type' => 'color',
+        'value' => get_option('userspn_color_main_blue', '#6e6eff'),
+        'label' => __('Main Blue Color', 'userspn'),
+        'description' => __('Main blue color used throughout the plugin interface.', 'userspn'),
+      ];
+    $userspn_options['userspn_section_design_end'] = [
       'section' => 'end',
     ];
 
@@ -571,8 +699,8 @@ class USERSPN_Settings {
     // Add Dashboard menu as submenu of Users manager
     add_submenu_page(
       'userspn_options',
-      __('Dashboard', 'userspn'),
-      __('Dashboard', 'userspn'),
+      __('Statistics', 'userspn'),
+      __('Statistics', 'userspn'),
       'administrator',
       'userspn_dashboard',
       [$this, 'userspn_dashboard_page']
