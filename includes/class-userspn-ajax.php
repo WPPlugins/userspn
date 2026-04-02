@@ -809,6 +809,96 @@ class USERSPN_Ajax {
           echo wp_json_encode(['error_key' => '']);
           exit;
           break;
+        case 'userspn_dashboard_period':
+          if (!current_user_can('manage_options')) {
+            echo wp_json_encode([
+              'error_key' => 'userspn_permission_error',
+              'error_content' => esc_html(__('You do not have permission to view this data.', 'userspn')),
+            ]);
+            exit;
+          }
+
+          $allowed_periods = ['day', 'week', 'month', 'year', 'all'];
+          $period = !empty($_POST['period']) ? sanitize_text_field(wp_unslash($_POST['period'])) : 'week';
+          if (!in_array($period, $allowed_periods, true)) {
+            $period = 'week';
+          }
+
+          $settings = new USERSPN_Settings();
+          $users_data = $settings->get_userspn_users_last_week($period);
+          $newsletter_data = $settings->get_userspn_newsletter_last_week($period);
+          $logins_data = $settings->get_userspn_last_logins($period);
+          $charts_data = $settings->get_userspn_charts_data($period);
+
+          $period_labels = [
+            'day'   => __('24h', 'userspn'),
+            'week'  => __('7 días', 'userspn'),
+            'month' => __('30 días', 'userspn'),
+            'year'  => __('1 año', 'userspn'),
+            'all'   => __('total', 'userspn'),
+          ];
+
+          $period_chart_titles = [
+            'day'   => __('Evolución últimas 24 horas', 'userspn'),
+            'week'  => __('Evolución últimos 7 días', 'userspn'),
+            'month' => __('Evolución últimos 30 días', 'userspn'),
+            'year'  => __('Evolución último año', 'userspn'),
+            'all'   => __('Evolución histórica', 'userspn'),
+          ];
+
+          $period_popup_titles = [
+            'users' => [
+              'day'   => __('Usuarios nuevos en las últimas 24h', 'userspn'),
+              'week'  => __('Usuarios nuevos en la última semana', 'userspn'),
+              'month' => __('Usuarios nuevos en el último mes', 'userspn'),
+              'year'  => __('Usuarios nuevos en el último año', 'userspn'),
+              'all'   => __('Todos los usuarios', 'userspn'),
+            ],
+            'newsletter' => [
+              'day'   => __('Altas en newsletter en las últimas 24h', 'userspn'),
+              'week'  => __('Altas en newsletter en la última semana', 'userspn'),
+              'month' => __('Altas en newsletter en el último mes', 'userspn'),
+              'year'  => __('Altas en newsletter en el último año', 'userspn'),
+              'all'   => __('Todas las altas en newsletter', 'userspn'),
+            ],
+            'logins' => [
+              'day'   => __('Accesos en las últimas 24h', 'userspn'),
+              'week'  => __('Accesos en la última semana', 'userspn'),
+              'month' => __('Accesos en el último mes', 'userspn'),
+              'year'  => __('Accesos en el último año', 'userspn'),
+              'all'   => __('Todos los accesos', 'userspn'),
+            ],
+          ];
+
+          echo wp_json_encode([
+            'error_key' => '',
+            'widgets' => [
+              'users'      => ['count' => $users_data['count']],
+              'newsletter' => ['count' => $newsletter_data['count']],
+              'logins'     => ['count' => $logins_data['count']],
+            ],
+            'popups' => [
+              'users'      => [
+                'title' => $period_popup_titles['users'][$period],
+                'html'  => $users_data['html'],
+              ],
+              'newsletter' => [
+                'title' => $period_popup_titles['newsletter'][$period],
+                'html'  => $newsletter_data['html'],
+              ],
+              'logins'     => [
+                'title' => $period_popup_titles['logins'][$period],
+                'html'  => $logins_data['html'],
+              ],
+            ],
+            'charts' => $charts_data,
+            'labels' => [
+              'widget_period' => $period_labels[$period],
+              'chart_title'   => $period_chart_titles[$period],
+            ],
+          ]);
+          exit;
+          break;
         case 'userspn_basecpt_view':
           if (!empty($userspn_basecpt_id)) {
             try {
@@ -984,7 +1074,18 @@ class USERSPN_Ajax {
           }
 
           $wc_endpoint = !empty($_POST['wc_endpoint']) ? sanitize_text_field(wp_unslash($_POST['wc_endpoint'])) : '';
-          $allowed_endpoints = ['orders', 'downloads', 'edit-address', 'payment-methods', 'edit-account'];
+          $allowed_endpoints = ['orders'];
+          $wc_endpoint_options = [
+            'downloads'       => 'userspn_wc_downloads',
+            'edit-address'    => 'userspn_wc_edit_address',
+            'payment-methods' => 'userspn_wc_payment_methods',
+            'edit-account'    => 'userspn_wc_edit_account',
+          ];
+          foreach ($wc_endpoint_options as $ep => $option_key) {
+            if (get_option($option_key) === 'on') {
+              $allowed_endpoints[] = $ep;
+            }
+          }
 
           if (!in_array($wc_endpoint, $allowed_endpoints, true)) {
             echo wp_json_encode([
@@ -1005,10 +1106,64 @@ class USERSPN_Ajax {
 
           exit;
           break;
+        case 'userspn_settings_export':
+          if (!current_user_can('manage_options')) {
+            echo wp_json_encode(['error_key' => 'permission_denied']);
+            exit;
+          }
+
+          $settings  = new USERSPN_Settings();
+          $options   = $settings->get_options();
+          $export    = [];
+
+          foreach ($options as $key => $config) {
+            if (!isset($config['input']) || in_array($config['input'], ['html_multi'])) continue;
+            if (isset($config['type']) && in_array($config['type'], ['nonce', 'submit'])) continue;
+            if (isset($config['section'])) continue;
+
+            $value = get_option($key, '');
+            if ($value !== '') {
+              $export[$key] = $value;
+            }
+          }
+
+          echo wp_json_encode(['error_key' => '', 'settings' => $export]);
+          exit;
+          break;
+
+        case 'userspn_settings_import':
+          if (!current_user_can('manage_options')) {
+            echo wp_json_encode(['error_key' => 'permission_denied']);
+            exit;
+          }
+
+          $raw = isset($_POST['settings']) ? wp_unslash($_POST['settings']) : '';
+          $import = json_decode($raw, true);
+
+          if (!is_array($import) || empty($import)) {
+            echo wp_json_encode(['error_key' => 'invalid_data', 'error_content' => 'Invalid settings data.']);
+            exit;
+          }
+
+          $settings  = new USERSPN_Settings();
+          $options   = $settings->get_options();
+          $allowed   = array_keys($options);
+          $count     = 0;
+
+          foreach ($import as $key => $value) {
+            if (in_array($key, $allowed)) {
+              update_option($key, sanitize_text_field($value));
+              $count++;
+            }
+          }
+
+          echo wp_json_encode(['error_key' => '', 'count' => $count]);
+          exit;
+          break;
       }
 
       echo wp_json_encode([
-        'error_key' => 'userspn_save_error', 
+        'error_key' => 'userspn_save_error',
       ]);
 
       exit;
