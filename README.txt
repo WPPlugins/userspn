@@ -3,8 +3,8 @@ Contributors: felixmartinez, hamlet237
 Donate link: https://padresenlanube.com/
 Tags: user management, users, register, login, contacts
 Requires at least: 3.0.1
-Tested up to: 6.9.1
-Stable tag: 1.1.30
+Tested up to: 7.0
+Stable tag: 1.1.40
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 Streamline user management on your WordPress site with this powerful plugin. Enable custom forms, secure login, and seamless profile management.
@@ -17,7 +17,7 @@ This WordPress plugin simplifies user management by providing customizable regis
 
 * **Frontend User Registration**: Complete user registration system accessible directly from your website's frontend. Users can create accounts without accessing the WordPress admin area, with customizable registration forms that include email, password, and unlimited custom fields.
 
-* **Custom Login System**: Beautiful, responsive login forms that integrate seamlessly with your site design. Includes "Remember Me" functionality and password recovery links, all accessible via shortcodes.
+* **Custom Login System**: Beautiful, responsive login forms with multiple authentication options including traditional username/password, social login (Google, Facebook, GitHub, Apple), and passwordless email code verification. Includes "Remember Me" functionality, password recovery links, and seamless integration with your site design via shortcodes.
 
 * **Advanced Profile Management**: Comprehensive user profile system with tabbed interface including Profile editing, Image/avatar management, Notifications preferences, Private file management, and Advanced options (password change, account deletion). Users can edit their profiles directly from the frontend with real-time validation.
 
@@ -40,6 +40,14 @@ The plugin includes a sophisticated form builder that allows you to create custo
 * **Complex Fields**: Multi-field groups (html_multi) that allow creating repeating field sets with drag-and-drop reordering, conditional fields that show/hide based on parent field values, and field sections with collapsible groups.
 
 All form fields support: custom CSS classes, required field validation, placeholder text, help descriptions, default values, conditional display logic, and custom validation rules.
+
+**Authentication & Login Features:**
+
+* **Social Login Integration**: Allow users to register and login using their social media accounts. Supports Google, Facebook, GitHub, and Apple Sign In. Each provider includes automatic user creation, profile data synchronization, and secure OAuth 2.0 authentication with both REST API and admin-ajax.php fallback endpoints for maximum compatibility.
+
+* **Email Code Login**: Passwordless authentication option that sends a 6-digit verification code to the user's email. Features include 15-minute code expiration, rate limiting (1 code per minute), brute force protection (maximum 5 attempts), auto-focus navigation between digit inputs, paste support for quick entry, and resend functionality with countdown timer. Integrates with MailPN for customizable email templates.
+
+* **Registration Source Tracking**: Automatically tracks which page users registered from, storing the URL in user metadata. Includes admin column with filtering capabilities to analyze user acquisition sources and registration patterns.
 
 **Security Features:**
 
@@ -88,8 +96,8 @@ All form fields support: custom CSS classes, required field validation, placehol
 The plugin provides numerous shortcodes for easy integration:
 
 * `[userspn-profile]` - Complete user profile interface (popup or inline)
-* `[userspn-login]` - Login form
-* `[userspn-user-register-form]` - Registration form
+* `[userspn-login]` - Login form with social login options (Google, Facebook, GitHub, Apple) and email code login
+* `[userspn-user-register-form]` - Registration form with social login options
 * `[userspn-profile-edit]` - Profile editing form
 * `[userspn-profile-image]` - Avatar/image management
 * `[userspn-get-avatar]` - Display user avatar
@@ -251,6 +259,34 @@ For developer support, bug reports, or feature requests:
 
 
 == Changelog ==
+
+= 1.1.40 =
+
+- Add Facebook OAuth authentication handler with token exchange and user profile retrieval
+- Add GitHub OAuth authentication handler with separate email endpoint handling
+- Add Apple Sign In authentication handler with JWT client secret generation
+- Implement REST API and admin-ajax.php callback endpoints for all social login providers
+- Update social login settings to display both primary and fallback redirect URIs for each provider
+- Add redirect URI validation helpers for Google, Facebook, GitHub, and Apple in admin settings
+- Configure OAuth callback handlers with automatic user creation and login functionality
+- Add user meta storage for social provider IDs and last login timestamps
+- Implement email code login feature with 6-digit verification codes
+- Add rate limiting for email code requests (1 code per minute per user)
+- Add brute force protection with maximum 5 verification attempts
+- Implement 15-minute expiration for email verification codes
+- Add MailPN integration for email code delivery with wp_mail fallback
+- Create unified social login UI with circular provider icons
+- Add social login icons to both login and registration forms
+- Implement auto-focus navigation between verification code digit inputs
+- Add paste support for 6-digit code entry
+- Include resend button with 60-second countdown timer for email codes
+- Add registration page tracking in user metadata
+- Create admin column for viewing user registration source with filtering capabilities
+- Update social login icon borders to use theme main color
+- Fix Apple OAuth field name from client_id to service_id for consistency
+- Add nonce validation for all AJAX endpoints
+- Implement automatic cleanup of verification code metadata after successful login
+- Add inactive user warning flag reset on social login
 
 = 1.1.5 =
 
