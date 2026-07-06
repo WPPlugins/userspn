@@ -157,12 +157,14 @@
       $(this).siblings('.userspn-input-stars').find('.userspn-input-star').slice(0, $(this).val()).text('star');
     });
 
+    // Register event listener unconditionally (delegated events work for dynamic content)
+    $(document).on('change', '.userspn-field[data-userspn-parent~="this"]', function(e) {
+      userspn_form_update();
+    });
+
+    // Call form update on document ready if fields exist
     if ($('.userspn-field[data-userspn-parent]').length) {
       userspn_form_update();
-
-      $(document).on('change', '.userspn-field[data-userspn-parent~="this"]', function(e) {
-        userspn_form_update();
-      });
     }
 
     if ($('.userspn-html-multi-group').length) {
