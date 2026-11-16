@@ -1,4 +1,8 @@
 <?php
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
 /**
  * Two-Factor Authentication Login Integration for USERSPN plugin.
  *
@@ -95,9 +99,12 @@ class USERSPN_2FA_Login {
         }
 
         // User has 2FA enabled - store user ID in session and redirect to verification
+        if (function_exists('session_regenerate_id')) {
+            session_regenerate_id(true);
+        }
         $_SESSION[self::SESSION_KEY] = $user->ID;
         $_SESSION['userspn_2fa_username'] = $username;
-        $_SESSION['userspn_2fa_password'] = $password;
+        $_SESSION['userspn_2fa_attempts'] = 0;
 
         // Send email code if method is email
         $method = get_user_meta($user->ID, 'userspn_2fa_method', true);
@@ -210,7 +217,7 @@ class USERSPN_2FA_Login {
                     <?php echo esc_html__('Use backup code', 'userspn'); ?>
                 </a>
                 <br>
-                <a href="<?php echo wp_login_url(); ?>?userspn_2fa_cancel=1" class="userspn-2fa-link">
+                <a href="<?php echo esc_url( add_query_arg( 'userspn_2fa_cancel', '1', wp_login_url() ) ); ?>" class="userspn-2fa-link">
                     <i class="dashicons dashicons-arrow-left-alt" style="vertical-align: middle;"></i>
                     <?php echo esc_html__('Back to login', 'userspn'); ?>
                 </a>
@@ -251,7 +258,7 @@ class USERSPN_2FA_Login {
             </div>
 
             <input type="hidden" name="action" value="userspn_2fa_verify">
-            <input type="hidden" name="userspn_2fa_nonce" value="<?php echo wp_create_nonce('userspn_2fa_verify'); ?>">
+            <input type="hidden" name="userspn_2fa_nonce" value="<?php echo esc_attr( wp_create_nonce('userspn_2fa_verify') ); ?>">
         </div>
         <?php
     }
@@ -346,15 +353,15 @@ class USERSPN_2FA_Login {
                         btn.innerHTML = '<i class="dashicons dashicons-update spin" style="vertical-align: middle;"></i> Enviando...';
                         btn.style.pointerEvents = 'none';
 
-                        fetch('<?php echo admin_url('admin-ajax.php'); ?>', {
+                        fetch('<?php echo esc_url( admin_url('admin-ajax.php') ); ?>', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/x-www-form-urlencoded',
                             },
                             body: new URLSearchParams({
                                 action: 'userspn_2fa_resend_login_code',
-                                user_id: '<?php echo isset($_SESSION[self::SESSION_KEY]) ? $_SESSION[self::SESSION_KEY] : 0; ?>',
-                                nonce: '<?php echo wp_create_nonce('userspn_2fa_resend'); ?>'
+                                user_id: '<?php echo esc_attr( isset($_SESSION[self::SESSION_KEY]) ? $_SESSION[self::SESSION_KEY] : 0 ); ?>',
+                                nonce: '<?php echo esc_attr( wp_create_nonce('userspn_2fa_resend') ); ?>'
                             })
                         })
                         .then(response => response.json())
@@ -416,7 +423,7 @@ class USERSPN_2FA_Login {
 
         // Verify nonce
         if (!isset($_POST['userspn_2fa_nonce']) || !wp_verify_nonce($_POST['userspn_2fa_nonce'], 'userspn_2fa_verify')) {
-            wp_die(__('Security check failed.', 'userspn'));
+            wp_die( esc_html__('Security check failed.', 'userspn') );
         }
 
         // Check if user is in session
@@ -433,6 +440,18 @@ class USERSPN_2FA_Login {
             exit;
         }
 
+        // Rate limiting: max 5 attempts
+        $attempts = isset($_SESSION['userspn_2fa_attempts']) ? (int)$_SESSION['userspn_2fa_attempts'] : 0;
+        if ($attempts >= 5) {
+            // Clear session and force re-login
+            unset($_SESSION[self::SESSION_KEY]);
+            unset($_SESSION['userspn_2fa_username']);
+            unset($_SESSION['userspn_show_2fa_form']);
+            unset($_SESSION['userspn_2fa_attempts']);
+            $this->login_error(__('Too many failed attempts. Please log in again.', 'userspn'));
+            return;
+        }
+
         // Get verification code
         $code = isset($_POST['userspn_2fa_code']) ? sanitize_text_field($_POST['userspn_2fa_code']) : '';
 
@@ -445,6 +464,7 @@ class USERSPN_2FA_Login {
         $verified = USERSPN_2FA::verify_2fa_code($user_id, $code);
 
         if (!$verified) {
+            $_SESSION['userspn_2fa_attempts'] = $attempts + 1;
             $this->login_error(__('Invalid verification code. Please try again.', 'userspn'));
             return;
         }
@@ -462,8 +482,13 @@ class USERSPN_2FA_Login {
         // Clear session data
         unset($_SESSION[self::SESSION_KEY]);
         unset($_SESSION['userspn_2fa_username']);
-        unset($_SESSION['userspn_2fa_password']);
         unset($_SESSION['userspn_show_2fa_form']);
+        unset($_SESSION['userspn_2fa_attempts']);
+
+        // Regenerate session ID after successful authentication
+        if (function_exists('session_regenerate_id')) {
+            session_regenerate_id(true);
+        }
 
         // Set auth cookie
         wp_set_auth_cookie($user->ID, true);

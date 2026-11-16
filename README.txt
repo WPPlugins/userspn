@@ -2,12 +2,12 @@
 Contributors: felixmartinez, hamlet237
 Donate link: https://padresenlanube.com/
 Tags: user management, users, register, login, contacts
-Requires at least: 3.0.1
-Tested up to: 7.0
-Stable tag: 1.1.70
+Requires at least: 5.9.0
+Tested up to: 7.1
+Stable tag: 1.1.75
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
-Streamline user management on your WordPress site with this powerful plugin. Enable custom forms, secure login, custom login page styling, passkeys (WebAuthn), session management, audit logging, GDPR compliance, REST API, and seamless profile management.
+Custom registration forms, social login, 2FA, passkeys, session management, audit logging, GDPR compliance, REST API, and profile management.
 
 == Description ==
 
